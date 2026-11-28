@@ -534,21 +534,14 @@ class Server {
    * @property {boolean} [strict] - Strict routing, default is true
    * @property {number} [timeout] - Timeout for requests, default is 5 minutes
    * @property {string | { http?: string, https?: string }} [host] - Bind address for both servers, or per protocol. Default is all interfaces
-   * @property {{ origins?: string[], native?: boolean }} [cors] - Additional allowed origins; standard Tauri shell origins are enabled unless native is false
+   * @property {{ origins?: string[], native?: boolean }} [cors] - Additional allowed origins, matched exactly against the request Origin header; standard Tauri shell origins are enabled unless native is false
    *
    * @param {Options} [options] - Server options or callback
    */
   constructor({ http: httpPort, https: httpsPort, cert, key, start, strict, timeout = TIMEOUT_TIME, host, cors } = {}) {
     if (cors?.native === false) this.#origins.clear();
     if (cors?.origins != null && !Array.isArray(cors.origins)) throw new TypeError("cors.origins must be an array");
-    for (const origin of cors?.origins || []) {
-      if (
-        typeof origin !== "string" ||
-        (origin !== "tauri://localhost" && (!/^https?:\/\//.test(origin) || new URL(origin).origin !== origin))
-      )
-        throw new TypeError("cors.origins must contain exact HTTP(S) origins or tauri://localhost");
-      this.#origins.add(origin);
-    }
+    for (const origin of cors?.origins || []) this.#origins.add(origin);
     this.#socket = new SocketIO({
       pingInterval: 60_000,
       cors: (request, callback) =>

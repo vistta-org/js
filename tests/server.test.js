@@ -44,16 +44,6 @@ function websocketHandshake(base, origin) {
 suite("Server security", () => {
   test("allows standard native origins without configuration for HTTP and WebSocket handshakes", async () => {
     const origins = ["tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"];
-    for (const origin of [
-      "null",
-      "*",
-      "tauri://other",
-      "tauri://localhost/",
-      "tauri://localhost.evil",
-      "https://trusted.example/path",
-    ]) {
-      assert.throws(() => new Server({ http: 3000, start: false, cors: { origins: [origin] } }), TypeError);
-    }
     const port = await freePort();
     const server = new Server({ http: port, host: "127.0.0.1", start: false });
     server.routes.set("all", "/", (request, response) => response.send("ok"));
@@ -93,6 +83,27 @@ suite("Server security", () => {
         const status = await websocketHandshake(base, origin);
         assert.ok([0, 400, 403].includes(status), `${origin}: expected refused handshake, got ${status}`);
       }
+    } finally {
+      await server.stop(undefined, { force: true });
+    }
+  });
+
+  test("allows any configured origin, such as a browser extension", async () => {
+    const extension = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+    const port = await freePort();
+    const server = new Server({ http: port, host: "127.0.0.1", start: false, cors: { origins: [extension] } });
+    server.routes.set("get", "/", (request, response) => response.send("ok"));
+    await server.start();
+    const base = `http://127.0.0.1:${port}`;
+    try {
+      const allowed = await fetch(base, { headers: { Origin: extension } });
+      assert.equal(allowed.status, 200);
+      assert.equal(allowed.headers.get("access-control-allow-origin"), extension);
+      await allowed.text();
+      assert.equal(await websocketHandshake(base, extension), 101);
+      const denied = await fetch(base, { headers: { Origin: "chrome-extension://other" } });
+      assert.equal(denied.status, 403);
+      await denied.text();
     } finally {
       await server.stop(undefined, { force: true });
     }
