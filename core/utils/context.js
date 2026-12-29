@@ -40,16 +40,27 @@ export class HistoryContext extends Context {
       actions: {
         ...actions,
         set: (_, state) => state,
-        update: (prev, state) => {
+        update: (prev, state, push = true) => {
           state = clone({ ...prev, ...state }, true);
-          history.pushState(state, document.title, location.href);
+          if (push) history.pushState(state, document.title, location.href);
+          else history.replaceState(state, document.title, location.href);
           return state;
         },
       },
     });
-    window.addEventListener("popstate", ({ state: _state }) => /** @type {any} */ (this).set(_state));
+    window.addEventListener("popstate", ({ state: _state }) =>
+      /** @type {any} */ (this).set(_state),
+    );
     // Timeout needed to wait for initial history and cache load
     if (typeof history !== "undefined")
-      setTimeout(() => history.replaceState(JSON.parse(super.toString()), document.title, location.href), 250);
+      setTimeout(
+        () =>
+          history.replaceState(
+            JSON.parse(super.toString()),
+            document.title,
+            location.href,
+          ),
+        250,
+      );
   }
 }
